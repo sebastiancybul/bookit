@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { PlusIcon } from 'lucide-react'
+import { ApiError } from '@/api/client'
 import { EmployeeAccountForm } from '@/components/elements/EmployeeAccountForm'
 import { EmployeeForm } from '@/components/elements/EmployeeForm'
 import { EmployeeOfferingsForm } from '@/components/elements/EmployeeOfferingsForm'
@@ -384,7 +385,7 @@ export function OwnerEmployeesPage() {
           </AlertDialogHeader>
           {deleteMutation.isError && (
             <p role="alert" className="text-sm font-medium text-destructive">
-              We couldn't delete this employee. Please try again.
+              {describeDeleteError(deleteMutation.error)}
             </p>
           )}
           <AlertDialogFooter>
@@ -401,4 +402,14 @@ export function OwnerEmployeesPage() {
       </AlertDialog>
     </div>
   )
+}
+
+function describeDeleteError(error: Error): string {
+  if (
+    error instanceof ApiError &&
+    error.problem.code === 'EMPLOYEE_HAS_UPCOMING_APPOINTMENTS'
+  ) {
+    return "This employee has upcoming or ongoing appointments, so they can't be deleted yet."
+  }
+  return "We couldn't delete this employee. Please try again."
 }
