@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { z } from 'zod'
 import { ApiError } from '@/api/client'
 import { Button } from '@/components/ui/button'
@@ -49,6 +49,7 @@ function isRegisterField(field: string): field is keyof RegisterForm {
 }
 
 export function RegisterPage() {
+  const location = useLocation()
   const registerMutation = useRegister()
   const {
     register,
@@ -204,6 +205,7 @@ export function RegisterPage() {
           Already have an account?{' '}
           <Link
             to="/login"
+            state={location.state}
             className="font-semibold text-foreground underline-offset-4 hover:underline"
           >
             Log in

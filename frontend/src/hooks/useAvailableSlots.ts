@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { retryUnlessClientError } from '@/api/client'
 import { businessesQueryKey } from '@/hooks/useBusiness'
 import {
@@ -13,16 +13,16 @@ export const availabilityQueryKey = [
   'availability',
 ] as const
 
-export function useAvailableSlots(query: AvailabilityQuery) {
+export function useAvailableSlots(query: AvailabilityQuery | null) {
   return useQuery({
     queryKey: [
       ...availabilityQueryKey,
-      query.slug,
-      query.offeringId,
-      query.employeeId,
-      query.date,
+      query?.slug,
+      query?.offeringId,
+      query?.employeeId,
+      query?.date,
     ],
-    queryFn: () => getAvailableSlots(query),
+    queryFn: query ? () => getAvailableSlots(query) : skipToken,
     staleTime: FRESH_FOR_MS,
     retry: retryUnlessClientError,
   })
