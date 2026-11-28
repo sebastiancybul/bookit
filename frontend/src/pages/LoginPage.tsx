@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { z } from 'zod'
 import { ApiError } from '@/api/client'
 import { Button } from '@/components/ui/button'
@@ -23,6 +23,7 @@ function loginErrorMessage(error: Error) {
 }
 
 export function LoginPage() {
+  const location = useLocation()
   const loginMutation = useLogin()
   const {
     register,
@@ -97,6 +98,7 @@ export function LoginPage() {
           No account yet?{' '}
           <Link
             to="/register"
+            state={location.state}
             className="font-semibold text-foreground underline-offset-4 hover:underline"
           >
             Sign up

@@ -1,18 +1,31 @@
-import { useState, type ReactNode } from 'react'
-import { Link, Navigate, useParams, useSearchParams } from 'react-router'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useParams,
+  useSearchParams,
+} from 'react-router'
 import { ArrowLeftIcon } from 'lucide-react'
+import { cn } from 'cn'
 import { ApiError } from '@/api/client'
 import { BusinessMark } from '@/components/elements/BusinessMark'
 import { SlotPicker } from '@/components/elements/SlotPicker'
 import { SpecialistPicker } from '@/components/elements/SpecialistPicker'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { useAvailableSlots } from '@/hooks/useAvailableSlots'
 import { useBusiness } from '@/hooks/useBusiness'
 import { useBusinessEmployees } from '@/hooks/useBusinessEmployees'
 import { useBusinessOfferings } from '@/hooks/useBusinessOfferings'
+import { useCreateAppointment } from '@/hooks/useCreateAppointment'
+import { useMe } from '@/hooks/useMe'
 import { useToday } from '@/hooks/useToday'
-import { formatSlotTime } from '@/lib/booking-dates'
+import { formatSlotTime, isBookableDay } from '@/lib/booking-dates'
 import { formatDuration, formatPrice } from '@/lib/format'
-import type { AvailableSlot } from '@/services/availability'
+import { newIdempotencyKey } from '@/lib/idempotency'
+import { nativeControlClassName } from '@/lib/styles'
+import type { Appointment } from '@/services/appointments'
 import type { Business } from '@/services/businesses'
 
 export function BookingPage() {
@@ -24,7 +37,7 @@ export function BookingPage() {
   if (business && business.slug !== slug) {
     return (
       <Navigate
-        to={`/businesses/${business.slug}/book?offeringId=${encodeURIComponent(offeringId)}`}
+        to={`/businesses/${business.slug}/book?${searchParams.toString()}`}
         replace
       />
     )
@@ -63,13 +76,95 @@ type BookingStepsProps = {
   offeringId: string
 }
 
+type BookingAttempt = {
+  fingerprint: string
+  idempotencyKey: string
+}
+
+type SelectionChanges = Partial<
+  Record<'employeeId' | 'date' | 'start', string | null>
+>
+
 function BookingSteps({ business, offeringId }: BookingStepsProps) {
   const offeringsQuery = useBusinessOfferings(business.slug)
   const employeesQuery = useBusinessEmployees(business.slug)
-  const [employeeId, setEmployeeId] = useState<string | null>(null)
-  const [date, setDate] = useState<string | null>(null)
-  const [slot, setSlot] = useState<AvailableSlot | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
   const today = useToday(business.timezone)
+  const { data: user, isError: sessionCheckFailed } = useMe()
+  const location = useLocation()
+  const createMutation = useCreateAppointment()
+  const [note, setNote] = useState('')
+  const attempt = useRef<BookingAttempt | null>(null)
+
+  const requestedDate = searchParams.get('date')
+  const selectedDate =
+    requestedDate &&
+    isIsoDate(requestedDate) &&
+    isBookableDay(requestedDate, today)
+      ? requestedDate
+      : today
+  const employeeId = searchParams.get('employeeId')
+  const employee =
+    employeesQuery.data?.find(
+      (item) => item.id === employeeId && item.offeringIds.includes(offeringId),
+    ) ?? null
+  const requestedStart = searchParams.get('start')
+  const slotsQuery = useAvailableSlots(
+    employee && requestedStart
+      ? {
+          slug: business.slug,
+          offeringId,
+          employeeId: employee.id,
+          date: selectedDate,
+        }
+      : null,
+  )
+  const startTime = slotsQuery.data?.some(
+    (slot) => slot.startTime === requestedStart,
+  )
+    ? requestedStart
+    : null
+
+  function updateSelection(changes: SelectionChanges) {
+    if (createMutation.isPending) {
+      return
+    }
+    createMutation.reset()
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        for (const [key, value] of Object.entries(changes)) {
+          if (value) {
+            next.set(key, value)
+          } else {
+            next.delete(key)
+          }
+        }
+        return next
+      },
+      { replace: true },
+    )
+  }
+
+  function confirmBooking() {
+    if (!employee || !startTime) {
+      return
+    }
+    const clientNote = note.trim() || null
+    const fingerprint = JSON.stringify([
+      offeringId,
+      employee.id,
+      startTime,
+      clientNote,
+    ])
+    if (attempt.current?.fingerprint !== fingerprint) {
+      attempt.current = { fingerprint, idempotencyKey: newIdempotencyKey() }
+    }
+    createMutation.mutate({
+      body: { offeringId, employeeId: employee.id, startTime, clientNote },
+      idempotencyKey: attempt.current.idempotencyKey,
+    })
+  }
 
   if (!offeringsQuery.data) {
     if (offeringsQuery.isPending) {
@@ -96,9 +191,15 @@ function BookingSteps({ business, offeringId }: BookingStepsProps) {
     )
   }
 
-  const selectedDate = date && date >= today ? date : today
-  const employee =
-    employeesQuery.data?.find((item) => item.id === employeeId) ?? null
+  if (createMutation.data) {
+    return (
+      <BookingConfirmation
+        appointment={createMutation.data}
+        business={business}
+        employeeName={employee?.displayName ?? '—'}
+      />
+    )
+  }
 
   return (
     <div className="flex flex-wrap items-start gap-6">
@@ -134,11 +235,10 @@ function BookingSteps({ business, offeringId }: BookingStepsProps) {
             <SpecialistPicker
               employees={employeesQuery.data}
               offeringId={offering.id}
-              selectedEmployeeId={employeeId}
-              onSelect={(picked) => {
-                setEmployeeId(picked.id)
-                setSlot(null)
-              }}
+              selectedEmployeeId={employee?.id ?? null}
+              onSelect={(picked) =>
+                updateSelection({ employeeId: picked.id, start: null })
+              }
             />
           )}
         </StepCard>
@@ -152,12 +252,13 @@ function BookingSteps({ business, offeringId }: BookingStepsProps) {
               timeZone={business.timezone}
               today={today}
               date={selectedDate}
-              onDateChange={(day) => {
-                setDate(day)
-                setSlot(null)
-              }}
-              selectedStartTime={slot?.startTime ?? null}
-              onSelectSlot={setSlot}
+              onDateChange={(day) =>
+                updateSelection({ date: day, start: null })
+              }
+              selectedStartTime={startTime}
+              onSelectSlot={(picked) =>
+                updateSelection({ start: picked.startTime })
+              }
             />
           ) : (
             <p className="text-muted-foreground">
@@ -192,7 +293,7 @@ function BookingSteps({ business, offeringId }: BookingStepsProps) {
           </dd>
           <dt className="text-secondary-foreground">When</dt>
           <dd className="text-right font-semibold">
-            {slot ? formatSlotTime(slot.startTime, business.timezone) : '—'}
+            {startTime ? formatSlotTime(startTime, business.timezone) : '—'}
           </dd>
           <dt className="border-t border-border pt-2.5 text-secondary-foreground">
             Total
@@ -201,13 +302,52 @@ function BookingSteps({ business, offeringId }: BookingStepsProps) {
             {formatPrice(offering.priceAmount, offering.currency)}
           </dd>
         </dl>
-        <Button type="button" size="lg" disabled className="w-full">
-          {slot ? 'Confirm booking' : 'Pick a time to continue'}
-        </Button>
-        {slot && (
-          <p className="text-center text-[13px] text-secondary-foreground">
-            Online booking opens soon. Please call the business to book this
-            time.
+        {startTime && user && (
+          <Field>
+            <FieldLabel htmlFor="client-note">
+              Note for the business (optional)
+            </FieldLabel>
+            <textarea
+              id="client-note"
+              rows={3}
+              maxLength={500}
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              className={`${nativeControlClassName} min-h-20 bg-background py-3`}
+            />
+          </Field>
+        )}
+        {startTime && user === null ? (
+          <Link
+            to="/login"
+            state={{ from: location }}
+            className={cn(buttonVariants({ size: 'lg' }), 'w-full')}
+          >
+            Log in to book
+          </Link>
+        ) : (
+          <Button
+            type="button"
+            size="lg"
+            disabled={!startTime || !user || createMutation.isPending}
+            onClick={confirmBooking}
+            className="w-full"
+          >
+            {createMutation.isPending
+              ? 'Booking…'
+              : startTime
+                ? 'Confirm booking'
+                : 'Pick a time to continue'}
+          </Button>
+        )}
+        {startTime && user === undefined && sessionCheckFailed && (
+          <p role="alert" className="text-sm font-medium text-destructive">
+            We couldn't check if you're logged in. Please refresh the page.
+          </p>
+        )}
+        {createMutation.isError && (
+          <p role="alert" className="text-sm font-medium text-destructive">
+            {describeBookingError(createMutation.error)}
           </p>
         )}
         <p className="text-center text-[13px] text-secondary-foreground">
@@ -217,6 +357,92 @@ function BookingSteps({ business, offeringId }: BookingStepsProps) {
         </p>
       </aside>
     </div>
+  )
+}
+
+function describeBookingError(error: Error): string {
+  if (error instanceof ApiError) {
+    if (error.problem.code === 'SLOT_TAKEN') {
+      return 'Someone has just booked this time. Please pick another one.'
+    }
+    if (error.problem.code === 'CLIENT_OVERLAP') {
+      return 'You already have another visit at this time. Please pick a different time.'
+    }
+    if (error.status === 401) {
+      return 'Your session has expired. Please log in again.'
+    }
+  }
+  return "We couldn't book this visit. Please try again."
+}
+
+type BookingConfirmationProps = {
+  appointment: Appointment
+  business: Business
+  employeeName: string
+}
+
+function BookingConfirmation({
+  appointment,
+  business,
+  employeeName,
+}: BookingConfirmationProps) {
+  const headingRef = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => {
+    headingRef.current?.focus()
+  }, [])
+
+  return (
+    <section
+      aria-labelledby="confirmation-heading"
+      className="flex max-w-xl flex-col gap-5 rounded-[20px] border border-border p-6"
+    >
+      <h2
+        id="confirmation-heading"
+        ref={headingRef}
+        tabIndex={-1}
+        className="text-2xl font-bold outline-none"
+      >
+        You're booked!
+      </h2>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 text-sm">
+        <dt className="text-secondary-foreground">Service</dt>
+        <dd className="text-right font-semibold">{appointment.offeringName}</dd>
+        <dt className="text-secondary-foreground">Specialist</dt>
+        <dd className="text-right font-semibold">{employeeName}</dd>
+        <dt className="text-secondary-foreground">When</dt>
+        <dd className="text-right font-semibold">
+          {formatSlotTime(appointment.startTime, business.timezone)}
+        </dd>
+        <dt className="text-secondary-foreground">Where</dt>
+        <dd className="text-right font-semibold">
+          {business.name}, {business.street}, {business.city}
+        </dd>
+        <dt className="border-t border-border pt-2.5 text-secondary-foreground">
+          Total
+        </dt>
+        <dd className="border-t border-border pt-2.5 text-right text-lg font-extrabold">
+          {formatPrice(appointment.priceAmount, appointment.currency)}
+        </dd>
+      </dl>
+      <Link
+        to={`/businesses/${business.slug}`}
+        className={cn(buttonVariants({ variant: 'outline' }), 'self-start')}
+      >
+        Back to {business.name}
+      </Link>
+    </section>
+  )
+}
+
+function isIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false
+  }
+  const parsed = new Date(`${value}T00:00:00Z`)
+  return (
+    !Number.isNaN(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === value
   )
 }
 

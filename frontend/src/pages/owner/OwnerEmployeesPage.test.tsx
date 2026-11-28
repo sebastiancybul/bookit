@@ -310,6 +310,29 @@ describe('OwnerEmployeesPage', () => {
     ).toBeInTheDocument()
   })
 
+  it('explains that an employee with upcoming appointments cannot be deleted', async () => {
+    const user = userEvent.setup()
+    vi.mocked(listMyEmployees).mockResolvedValue([anna])
+    vi.mocked(deleteEmployee).mockRejectedValue(
+      new ApiError({
+        status: 409,
+        code: 'EMPLOYEE_HAS_UPCOMING_APPOINTMENTS',
+        detail: 'This employee has 2 upcoming or ongoing appointment(s)',
+      }),
+    )
+    renderPage()
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Delete Anna K.' }),
+    )
+    const confirm = await screen.findByRole('alertdialog')
+    await user.click(within(confirm).getByRole('button', { name: 'Delete' }))
+
+    expect(await within(confirm).findByRole('alert')).toHaveTextContent(
+      "This employee has upcoming or ongoing appointments, so they can't be deleted yet.",
+    )
+  })
+
   it('edits working hours only after the saved schedule has loaded', async () => {
     const user = userEvent.setup()
     const saved: WorkSchedule = {
