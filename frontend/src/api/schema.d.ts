@@ -132,6 +132,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/owner/business/appointments/{id}/no-show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["markAppointmentNoShow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/owner/business/appointments/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["completeAppointment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/owner/business/appointments/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancelAppointment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/register": {
         parameters: {
             query?: never;
@@ -206,6 +254,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["cancelMyAppointment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/owner/business/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDayAppointments"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -452,6 +516,54 @@ export interface components {
         WorkScheduleResponse: {
             intervals: components["schemas"]["WorkingHoursIntervalDto"][];
         };
+        ProblemDetail: {
+            /** Format: uri */
+            type?: string;
+            title?: string;
+            /** Format: int32 */
+            status?: number;
+            detail?: string;
+            /** Format: uri */
+            instance?: string;
+            code?: string;
+            errors?: {
+                field: string;
+                message: string;
+            }[];
+        };
+        OwnerAppointmentClientResponse: {
+            firstName: string;
+            lastName: string;
+            /** @example +48500100200 */
+            phone: string;
+        };
+        OwnerAppointmentResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "CONFIRMED" | "CANCELLED" | "COMPLETED" | "NO_SHOW";
+            /**
+             * Format: date-time
+             * @example 2026-12-05T13:00:00Z
+             */
+            startTime: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-05T13:45:00Z
+             */
+            endTime: string;
+            /** Format: uuid */
+            employeeId: string;
+            employeeName: string;
+            offeringName: string;
+            /** Format: int64 */
+            priceAmount: number;
+            currency: string;
+            client: components["schemas"]["OwnerAppointmentClientResponse"];
+            clientNote: string | null;
+            /** @enum {string|null} */
+            cancelledBy: "CLIENT" | "BUSINESS" | null;
+        };
         RegisterRequest: {
             /** Format: email */
             email: string;
@@ -484,21 +596,6 @@ export interface components {
              */
             startTime: string;
             clientNote?: string | null;
-        };
-        ProblemDetail: {
-            /** Format: uri */
-            type?: string;
-            title?: string;
-            /** Format: int32 */
-            status?: number;
-            detail?: string;
-            /** Format: uri */
-            instance?: string;
-            code?: string;
-            errors?: {
-                field: string;
-                message: string;
-            }[];
         };
         AppointmentResponse: {
             /** Format: uuid */
@@ -563,6 +660,16 @@ export interface components {
             freeCancellationUntil: string;
             /** @enum {string|null} */
             cancelledBy: "CLIENT" | "BUSINESS" | null;
+        };
+        OwnerDayAppointmentsResponse: {
+            /**
+             * Format: date
+             * @example 2026-12-05
+             */
+            date: string;
+            /** @example Europe/Warsaw */
+            timezone: string;
+            appointments: components["schemas"]["OwnerAppointmentResponse"][];
         };
         PageResponseClientAppointmentResponse: {
             content: components["schemas"]["ClientAppointmentResponse"][];
@@ -1007,6 +1114,153 @@ export interface operations {
             };
         };
     };
+    markAppointmentNoShow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Appointment marked as a no-show */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerAppointmentResponse"];
+                };
+            };
+            /** @description No appointment with this id belongs to the current owner's business */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description code APPOINTMENT_NOT_CONFIRMED: the appointment is no longer confirmed; code CONCURRENT_UPDATE: the appointment was changed at the same time */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description code APPOINTMENT_NOT_STARTED: attendance can be marked only from the start */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    completeAppointment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Appointment marked as completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerAppointmentResponse"];
+                };
+            };
+            /** @description No appointment with this id belongs to the current owner's business */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description code APPOINTMENT_NOT_CONFIRMED: the appointment is no longer confirmed; code CONCURRENT_UPDATE: the appointment was changed at the same time */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description code APPOINTMENT_NOT_STARTED: attendance can be marked only from the start */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    cancelAppointment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Appointment cancelled by the business */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerAppointmentResponse"];
+                };
+            };
+            /** @description No appointment with this id belongs to the current owner's business */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description code APPOINTMENT_NOT_CONFIRMED: the appointment is no longer confirmed; code CONCURRENT_UPDATE: the appointment was changed at the same time */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description code APPOINTMENT_ALREADY_STARTED: an appointment can be cancelled only before it starts */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     register: {
         parameters: {
             query?: never;
@@ -1166,6 +1420,38 @@ export interface operations {
             };
             /** @description code CANCELLATION_DEADLINE_PASSED: the free cancellation period has ended */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getDayAppointments: {
+        parameters: {
+            query: {
+                date: string;
+                employeeId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Appointments starting on this day in the business time zone */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerDayAppointmentsResponse"];
+                };
+            };
+            /** @description The current user has no business */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
