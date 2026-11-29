@@ -74,6 +74,43 @@ export function formatSlotTime(startTime: string, timeZone: string): string {
   return `${part('weekday')} ${part('day')} ${part('month')}, ${part('hour')}:${part('minute')}`
 }
 
+function dateTimeParts(time: string, timeZone: string) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(time))
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? ''
+  return {
+    day: `${part('weekday')} ${part('day')} ${part('month')} ${part('year')}`,
+    time: `${part('hour')}:${part('minute')}`,
+  }
+}
+
+export function formatDateTime(time: string, timeZone: string): string {
+  const { day, time: clock } = dateTimeParts(time, timeZone)
+  return `${day}, ${clock}`
+}
+
+export function formatVisitTime(
+  startTime: string,
+  endTime: string,
+  timeZone: string,
+): string {
+  const start = dateTimeParts(startTime, timeZone)
+  const end = dateTimeParts(endTime, timeZone)
+  if (start.day !== end.day) {
+    return `${start.day}, ${start.time} – ${end.day}, ${end.time}`
+  }
+  return `${start.day}, ${start.time}–${end.time}`
+}
+
 function toUtcMidnight(date: string): Date {
   return new Date(`${date}T00:00:00Z`)
 }

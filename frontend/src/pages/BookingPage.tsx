@@ -425,12 +425,17 @@ function BookingConfirmation({
           {formatPrice(appointment.priceAmount, appointment.currency)}
         </dd>
       </dl>
-      <Link
-        to={`/businesses/${business.slug}`}
-        className={cn(buttonVariants({ variant: 'outline' }), 'self-start')}
-      >
-        Back to {business.name}
-      </Link>
+      <div className="flex flex-wrap gap-3">
+        <Link to="/appointments" className={buttonVariants()}>
+          See my appointments
+        </Link>
+        <Link
+          to={`/businesses/${business.slug}`}
+          className={buttonVariants({ variant: 'outline' })}
+        >
+          Back to {business.name}
+        </Link>
+      </div>
     </section>
   )
 }

@@ -408,6 +408,9 @@ describe('BookingPage', () => {
     expect(
       screen.getByRole('link', { name: 'Back to Barber Shop' }),
     ).toHaveAttribute('href', `/businesses/${SLUG}`)
+    expect(
+      screen.getByRole('link', { name: 'See my appointments' }),
+    ).toHaveAttribute('href', '/appointments')
   })
 
   it('refreshes free times and asks for another one when the slot was taken', async () => {
