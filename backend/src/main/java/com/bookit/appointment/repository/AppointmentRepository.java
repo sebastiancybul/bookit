@@ -7,6 +7,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -29,4 +31,25 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
             @Param("to") Instant to);
 
     long countByEmployeeIdAndStatusAndEndTimeAfter(UUID employeeId, AppointmentStatus status, Instant now);
+
+    Optional<Appointment> findByIdAndClientId(UUID id, UUID clientId);
+
+    @Query("""
+            select a from Appointment a
+            where a.clientId = :clientId
+              and a.status = com.bookit.appointment.entity.AppointmentStatus.CONFIRMED
+              and a.endTime > :now
+            order by a.startTime asc, a.id asc
+            """)
+    Page<Appointment> findUpcomingForClient(
+            @Param("clientId") UUID clientId, @Param("now") Instant now, Pageable pageable);
+
+    @Query("""
+            select a from Appointment a
+            where a.clientId = :clientId
+              and (a.status <> com.bookit.appointment.entity.AppointmentStatus.CONFIRMED or a.endTime <= :now)
+            order by a.startTime desc, a.id desc
+            """)
+    Page<Appointment> findPastForClient(
+            @Param("clientId") UUID clientId, @Param("now") Instant now, Pageable pageable);
 }

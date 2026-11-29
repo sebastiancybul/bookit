@@ -3,7 +3,9 @@ package com.bookit.employee.service;
 import com.bookit.employee.dto.EmployeeRequest;
 import com.bookit.employee.dto.EmployeeResponse;
 import com.bookit.employee.dto.PublicEmployeeResponse;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -30,6 +32,8 @@ public interface EmployeeService {
     void requireBookable(UUID employeeId, UUID businessId, UUID offeringId);
 
     boolean lockIfActive(UUID employeeId);
+
+    Map<UUID, String> getDisplayNames(Collection<UUID> employeeIds);
 
     record AccountChange(EmployeeResponse employee, boolean ownRolesChanged) {
     }

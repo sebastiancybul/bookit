@@ -2,6 +2,7 @@ package com.bookit.appointment.entity;
 
 import com.bookit.offering.service.OfferingService.BookableOffering;
 import com.bookit.shared.BaseEntity;
+import com.bookit.shared.error.BusinessRuleException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -18,6 +19,7 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UuidGenerator;
 import org.hibernate.type.SqlTypes;
+import org.springframework.http.HttpStatus;
 
 @Entity
 @Table(name = "appointments")
@@ -103,6 +105,30 @@ public class Appointment extends BaseEntity {
         appointment.clientNote = normalizeNote(clientNote);
         appointment.idempotencyKey = idempotencyKey;
         return appointment;
+    }
+
+    public Instant freeCancellationUntil(int freeCancellationHours) {
+        return startTime.minus(Duration.ofHours(freeCancellationHours));
+    }
+
+    public boolean isCancellableByClient(Instant now, int freeCancellationHours) {
+        return status == AppointmentStatus.CONFIRMED && now.isBefore(freeCancellationUntil(freeCancellationHours));
+    }
+
+    public void cancelByClient(Instant now, int freeCancellationHours) {
+        if (status != AppointmentStatus.CONFIRMED) {
+            throw new BusinessRuleException(
+                    "APPOINTMENT_NOT_CANCELLABLE", "This appointment can no longer be cancelled");
+        }
+        if (!now.isBefore(freeCancellationUntil(freeCancellationHours))) {
+            throw new BusinessRuleException(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    "CANCELLATION_DEADLINE_PASSED",
+                    "The free cancellation period for this appointment has ended");
+        }
+        status = AppointmentStatus.CANCELLED;
+        cancelledAt = now;
+        cancelledBy = CancelledBy.CLIENT;
     }
 
     public static String normalizeNote(String clientNote) {

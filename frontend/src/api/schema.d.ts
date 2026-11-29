@@ -196,6 +196,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/appointments/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancelMyAppointment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMyAppointments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/csrf": {
         parameters: {
             query?: never;
@@ -492,6 +524,56 @@ export interface components {
             priceAmount: number;
             currency: string;
             clientNote: string | null;
+        };
+        ClientAppointmentBusinessResponse: {
+            name: string;
+            slug: string;
+            street: string;
+            city: string;
+            /** @example Europe/Warsaw */
+            timezone: string;
+        };
+        ClientAppointmentResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "CONFIRMED" | "CANCELLED" | "COMPLETED" | "NO_SHOW";
+            /**
+             * Format: date-time
+             * @example 2026-12-05T13:00:00Z
+             */
+            startTime: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-05T13:45:00Z
+             */
+            endTime: string;
+            offeringName: string;
+            /** Format: int64 */
+            priceAmount: number;
+            currency: string;
+            clientNote: string | null;
+            employeeName: string;
+            business: components["schemas"]["ClientAppointmentBusinessResponse"];
+            cancellable: boolean;
+            /**
+             * Format: date-time
+             * @example 2026-12-04T13:00:00Z
+             */
+            freeCancellationUntil: string;
+            /** @enum {string|null} */
+            cancelledBy: "CLIENT" | "BUSINESS" | null;
+        };
+        PageResponseClientAppointmentResponse: {
+            content: components["schemas"]["ClientAppointmentResponse"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            /** Format: int32 */
+            totalPages: number;
         };
         BusinessSummaryResponse: {
             publicId: string;
@@ -1040,6 +1122,78 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    cancelMyAppointment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Appointment cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientAppointmentResponse"];
+                };
+            };
+            /** @description No appointment with this id belongs to the current client */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description code APPOINTMENT_NOT_CANCELLABLE: the appointment is no longer confirmed; code CONCURRENT_UPDATE: the appointment was changed at the same time */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description code CANCELLATION_DEADLINE_PASSED: the free cancellation period has ended */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listMyAppointments: {
+        parameters: {
+            query: {
+                scope: "UPCOMING" | "PAST";
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponseClientAppointmentResponse"];
                 };
             };
         };
