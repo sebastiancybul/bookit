@@ -8,6 +8,7 @@ import { CreateBusinessPage } from '@/pages/CreateBusinessPage'
 import { ErrorPage } from '@/pages/ErrorPage'
 import { HomePage } from '@/pages/HomePage'
 import { LoginPage } from '@/pages/LoginPage'
+import { MyAppointmentsPage } from '@/pages/MyAppointmentsPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { OwnerBusinessPage } from '@/pages/owner/OwnerBusinessPage'
 import { OwnerDashboardPage } from '@/pages/owner/OwnerDashboardPage'
@@ -29,7 +30,10 @@ const router = createBrowserRouter([
           { path: 'businesses/:slug/book', Component: BookingPage },
           {
             Component: ProtectedRoute,
-            children: [{ path: 'business/new', Component: CreateBusinessPage }],
+            children: [
+              { path: 'business/new', Component: CreateBusinessPage },
+              { path: 'appointments', Component: MyAppointmentsPage },
+            ],
           },
           {
             Component: PublicRoute,
