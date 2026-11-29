@@ -42,6 +42,13 @@ export function AccountMenu({ user }: AccountMenuProps) {
 
         <DropdownMenuSeparator />
 
+        <DropdownMenuLinkItem
+          render={<Link to="/appointments" />}
+          className="px-2.5 py-2"
+        >
+          My appointments
+        </DropdownMenuLinkItem>
+
         {isOwner ? (
           <DropdownMenuLinkItem
             render={<Link to="/owner" />}
