@@ -8,6 +8,7 @@ import com.bookit.shared.error.BusinessRuleException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
@@ -72,6 +73,76 @@ class AppointmentTest {
                     assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT);
                 });
         assertThat(appointment.getCancelledAt()).isEqualTo(firstCancel);
+    }
+
+    @Test
+    void businessCancelsAfterTheClientDeadlineUntilTheStart() {
+        Appointment appointment = appointment();
+        Instant now = START.minusSeconds(1);
+
+        assertThat(appointment.isCancellableByClient(now, POLICY_HOURS)).isFalse();
+        appointment.cancelByBusiness(now);
+
+        assertThat(appointment.getStatus()).isEqualTo(AppointmentStatus.CANCELLED);
+        assertThat(appointment.getCancelledAt()).isEqualTo(now);
+        assertThat(appointment.getCancelledBy()).isEqualTo(CancelledBy.BUSINESS);
+    }
+
+    @Test
+    void businessCannotCancelOnceTheVisitStarted() {
+        Appointment appointment = appointment();
+
+        assertRejected(
+                () -> appointment.cancelByBusiness(START),
+                HttpStatus.UNPROCESSABLE_CONTENT,
+                "APPOINTMENT_ALREADY_STARTED");
+        assertThat(appointment.getStatus()).isEqualTo(AppointmentStatus.CONFIRMED);
+        assertThat(appointment.getCancelledAt()).isNull();
+    }
+
+    @Test
+    void attendanceCanBeMarkedFromTheStart() {
+        Appointment completed = appointment();
+        Appointment noShow = appointment();
+
+        completed.complete(START);
+        noShow.markNoShow(START.plus(Duration.ofHours(3)));
+
+        assertThat(completed.getStatus()).isEqualTo(AppointmentStatus.COMPLETED);
+        assertThat(noShow.getStatus()).isEqualTo(AppointmentStatus.NO_SHOW);
+        assertThat(completed.getCancelledAt()).isNull();
+    }
+
+    @Test
+    void attendanceCannotBeMarkedBeforeTheStart() {
+        Appointment appointment = appointment();
+        Instant now = START.minusSeconds(1);
+
+        assertRejected(() -> appointment.complete(now), HttpStatus.UNPROCESSABLE_CONTENT, "APPOINTMENT_NOT_STARTED");
+        assertRejected(() -> appointment.markNoShow(now), HttpStatus.UNPROCESSABLE_CONTENT, "APPOINTMENT_NOT_STARTED");
+        assertThat(appointment.getStatus()).isEqualTo(AppointmentStatus.CONFIRMED);
+    }
+
+    @Test
+    void finishedAppointmentRejectsEveryBusinessActionWithStatusBeforeTime() {
+        Appointment completed = appointment();
+        completed.complete(START);
+        Appointment cancelled = appointment();
+        cancelled.cancelByClient(DEADLINE.minusSeconds(1), POLICY_HOURS);
+
+        Instant beforeStart = START.minusSeconds(1);
+        assertRejected(() -> completed.cancelByBusiness(beforeStart), HttpStatus.CONFLICT, "APPOINTMENT_NOT_CONFIRMED");
+        assertRejected(() -> completed.markNoShow(START), HttpStatus.CONFLICT, "APPOINTMENT_NOT_CONFIRMED");
+        assertRejected(() -> cancelled.complete(beforeStart), HttpStatus.CONFLICT, "APPOINTMENT_NOT_CONFIRMED");
+        assertThat(completed.getStatus()).isEqualTo(AppointmentStatus.COMPLETED);
+        assertThat(cancelled.getCancelledBy()).isEqualTo(CancelledBy.CLIENT);
+    }
+
+    private static void assertRejected(ThrowingCallable action, HttpStatus status, String code) {
+        assertThatThrownBy(action).isInstanceOfSatisfying(BusinessRuleException.class, ex -> {
+            assertThat(ex.getCode()).isEqualTo(code);
+            assertThat(ex.getStatus()).isEqualTo(status);
+        });
     }
 
     private static Appointment appointment() {
