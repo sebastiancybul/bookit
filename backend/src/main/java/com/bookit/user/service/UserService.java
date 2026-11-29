@@ -11,7 +11,12 @@ public interface UserService {
 
     Map<UUID, String> getEmails(Collection<UUID> userIds);
 
+    Map<UUID, ClientContact> getClientContacts(Collection<UUID> userIds);
+
     void addRole(UUID userId, String roleName);
 
     void removeRole(UUID userId, String roleName);
+
+    record ClientContact(String firstName, String lastName, String phone) {
+    }
 }

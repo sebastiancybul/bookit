@@ -52,4 +52,32 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
             """)
     Page<Appointment> findPastForClient(
             @Param("clientId") UUID clientId, @Param("now") Instant now, Pageable pageable);
+
+    Optional<Appointment> findByIdAndBusinessId(UUID id, UUID businessId);
+
+    @Query("""
+            select a from Appointment a
+            where a.businessId = :businessId
+              and a.startTime >= :from
+              and a.startTime < :to
+            order by a.startTime asc, a.id asc
+            """)
+    List<Appointment> findForBusinessDay(
+            @Param("businessId") UUID businessId,
+            @Param("from") Instant from,
+            @Param("to") Instant to);
+
+    @Query("""
+            select a from Appointment a
+            where a.businessId = :businessId
+              and a.employeeId = :employeeId
+              and a.startTime >= :from
+              and a.startTime < :to
+            order by a.startTime asc, a.id asc
+            """)
+    List<Appointment> findForBusinessEmployeeDay(
+            @Param("businessId") UUID businessId,
+            @Param("employeeId") UUID employeeId,
+            @Param("from") Instant from,
+            @Param("to") Instant to);
 }

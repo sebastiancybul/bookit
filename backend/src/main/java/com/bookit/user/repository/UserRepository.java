@@ -19,10 +19,23 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     List<IdAndEmail> findByIdIn(Collection<UUID> ids);
 
+    List<ContactView> findContactsByIdIn(Collection<UUID> ids);
+
     interface IdAndEmail {
 
         UUID getId();
 
         String getEmail();
+    }
+
+    interface ContactView {
+
+        UUID getId();
+
+        String getFirstName();
+
+        String getLastName();
+
+        String getPhone();
     }
 }

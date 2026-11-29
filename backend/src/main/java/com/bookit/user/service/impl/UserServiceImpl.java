@@ -38,6 +38,18 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    public Map<UUID, ClientContact> getClientContacts(Collection<UUID> userIds) {
+        if (userIds.isEmpty()) {
+            return Map.of();
+        }
+        return userRepository.findContactsByIdIn(userIds).stream()
+                .collect(Collectors.toMap(
+                        UserRepository.ContactView::getId,
+                        contact -> new ClientContact(
+                                contact.getFirstName(), contact.getLastName(), contact.getPhone())));
+    }
+
+    @Override
     @Transactional
     public void addRole(UUID userId, String roleName) {
         Role role = roleRepository.findByName(roleName)
