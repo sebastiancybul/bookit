@@ -131,6 +131,46 @@ public class Appointment extends BaseEntity {
         cancelledBy = CancelledBy.CLIENT;
     }
 
+    public void cancelByBusiness(Instant now) {
+        requireConfirmed();
+        if (!now.isBefore(startTime)) {
+            throw new BusinessRuleException(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    "APPOINTMENT_ALREADY_STARTED",
+                    "This appointment has already started");
+        }
+        status = AppointmentStatus.CANCELLED;
+        cancelledAt = now;
+        cancelledBy = CancelledBy.BUSINESS;
+    }
+
+    public void complete(Instant now) {
+        requireStartedAndConfirmed(now);
+        status = AppointmentStatus.COMPLETED;
+    }
+
+    public void markNoShow(Instant now) {
+        requireStartedAndConfirmed(now);
+        status = AppointmentStatus.NO_SHOW;
+    }
+
+    private void requireStartedAndConfirmed(Instant now) {
+        requireConfirmed();
+        if (now.isBefore(startTime)) {
+            throw new BusinessRuleException(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    "APPOINTMENT_NOT_STARTED",
+                    "This appointment has not started yet");
+        }
+    }
+
+    private void requireConfirmed() {
+        if (status != AppointmentStatus.CONFIRMED) {
+            throw new BusinessRuleException(
+                    "APPOINTMENT_NOT_CONFIRMED", "This appointment is no longer confirmed");
+        }
+    }
+
     public static String normalizeNote(String clientNote) {
         return clientNote == null || clientNote.isBlank() ? null : clientNote.strip();
     }
