@@ -8,18 +8,25 @@ import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.bookit.appointment.dto.AppointmentResponse;
+import com.bookit.appointment.dto.ClientAppointmentResponse;
+import com.bookit.appointment.dto.ClientAppointmentResponse.ClientAppointmentBusinessResponse;
+import com.bookit.appointment.dto.ClientAppointmentScope;
 import com.bookit.appointment.dto.CreateAppointmentRequest;
 import com.bookit.appointment.entity.AppointmentStatus;
 import com.bookit.appointment.service.BookingService;
 import com.bookit.appointment.service.BookingService.BookingResult;
+import com.bookit.appointment.service.ClientAppointmentService;
 import com.bookit.auth.config.JwtConfig;
 import com.bookit.auth.config.SecurityConfig;
 import com.bookit.auth.controller.CsrfController;
 import com.bookit.auth.security.ProblemDetailSecurityHandler;
 import com.bookit.auth.security.TestTokens;
 import com.bookit.shared.error.BusinessRuleException;
+import com.bookit.shared.error.ResourceNotFoundException;
+import com.bookit.shared.web.PageResponse;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -48,6 +55,13 @@ class ClientAppointmentControllerTest {
             {"offeringId": "%s", "employeeId": "%s", "startTime": "2026-11-27T08:00:00Z", "clientNote": "Hi"}
             """.formatted(OFFERING_ID, EMPLOYEE_ID);
 
+    private static final ClientAppointmentResponse MY_APPOINTMENT = new ClientAppointmentResponse(
+            UUID.randomUUID(), AppointmentStatus.CONFIRMED,
+            Instant.parse("2026-11-28T10:00:00Z"), Instant.parse("2026-11-28T10:30:00Z"),
+            "Haircut", 5000, "PLN", null, "Anna K.",
+            new ClientAppointmentBusinessResponse("Shop", "abc12345-shop-krakow", "Floriańska 1", "Kraków", "Europe/Warsaw"),
+            true, Instant.parse("2026-11-27T10:00:00Z"), null);
+
     private static final AppointmentResponse APPOINTMENT = new AppointmentResponse(
             UUID.randomUUID(), OFFERING_ID, "Haircut", EMPLOYEE_ID,
             Instant.parse("2026-11-27T08:00:00Z"), Instant.parse("2026-11-27T08:30:00Z"),
@@ -61,6 +75,9 @@ class ClientAppointmentControllerTest {
 
     @MockitoBean
     BookingService bookingService;
+
+    @MockitoBean
+    ClientAppointmentService clientAppointmentService;
 
     @MockitoBean
     UserDetailsService userDetailsService;
@@ -158,6 +175,87 @@ class ClientAppointmentControllerTest {
                 .bodyJson()
                 .extractingPath("$.code")
                 .isEqualTo("IDEMPOTENCY_KEY_REUSED");
+    }
+
+    @Test
+    void anonymousCannotListAppointments() {
+        assertThat(mvc.get().uri("/api/v1/me/appointments?scope=UPCOMING")).hasStatus(HttpStatus.UNAUTHORIZED);
+        verifyNoInteractions(clientAppointmentService);
+    }
+
+    @Test
+    void listPassesTokenSubjectScopeAndPage() {
+        given(clientAppointmentService.list(CLIENT_ID, ClientAppointmentScope.PAST, 2))
+                .willReturn(new PageResponse<>(List.of(MY_APPOINTMENT), 2, 10, 21, 3));
+
+        assertThat(mvc.get().uri("/api/v1/me/appointments?scope=PAST&page=2").cookie(clientToken()))
+                .hasStatus(HttpStatus.OK)
+                .bodyJson()
+                .satisfies(json -> {
+                    assertThat(json).extractingPath("$.content[0].employeeName").isEqualTo("Anna K.");
+                    assertThat(json).extractingPath("$.content[0].business.timezone").isEqualTo("Europe/Warsaw");
+                    assertThat(json).extractingPath("$.content[0].clientNote").isNull();
+                    assertThat(json).extractingPath("$.totalPages").isEqualTo(3);
+                });
+    }
+
+    @Test
+    void listRejectsMissingOrUnknownScopeAndNegativePage() {
+        for (String query : List.of("", "?scope=upcoming", "?scope=SOON", "?scope=UPCOMING&page=-1")) {
+            assertThat(mvc.get().uri("/api/v1/me/appointments" + query).cookie(clientToken()))
+                    .as(query)
+                    .hasStatus(HttpStatus.BAD_REQUEST);
+        }
+        verifyNoInteractions(clientAppointmentService);
+    }
+
+    @Test
+    void cancelPassesTokenSubjectAndIdAndReturnsTheAppointment() {
+        UUID id = MY_APPOINTMENT.id();
+        given(clientAppointmentService.cancel(CLIENT_ID, id)).willReturn(MY_APPOINTMENT);
+
+        assertThat(cancel(clientToken(), id.toString(), true))
+                .hasStatus(HttpStatus.OK)
+                .bodyJson()
+                .extractingPath("$.id")
+                .isEqualTo(id.toString());
+    }
+
+    @Test
+    void cancelNeedsLoginCsrfAndUuid() {
+        assertThat(cancel(null, UUID.randomUUID().toString(), true)).hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(cancel(clientToken(), UUID.randomUUID().toString(), false)).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(cancel(clientToken(), "abc", true)).hasStatus(HttpStatus.BAD_REQUEST);
+        verifyNoInteractions(clientAppointmentService);
+    }
+
+    @Test
+    void cancelMapsServiceErrorsToStatusAndCode() {
+        UUID notMine = UUID.randomUUID();
+        UUID late = UUID.randomUUID();
+        given(clientAppointmentService.cancel(CLIENT_ID, notMine))
+                .willThrow(new ResourceNotFoundException("Appointment", notMine));
+        given(clientAppointmentService.cancel(CLIENT_ID, late)).willThrow(new BusinessRuleException(
+                HttpStatus.UNPROCESSABLE_CONTENT, "CANCELLATION_DEADLINE_PASSED", "Too late"));
+
+        assertThat(cancel(clientToken(), notMine.toString(), true)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(cancel(clientToken(), late.toString(), true))
+                .hasStatus(HttpStatus.UNPROCESSABLE_CONTENT)
+                .bodyJson()
+                .extractingPath("$.code")
+                .isEqualTo("CANCELLATION_DEADLINE_PASSED");
+    }
+
+    private MvcTestResult cancel(Cookie token, String id, boolean withCsrf) {
+        var request = mvc.post().uri(URL + "/" + id + "/cancel");
+        if (withCsrf) {
+            Cookie xsrf = mvc.get().uri("/api/v1/csrf").exchange().getResponse().getCookie("XSRF-TOKEN");
+            request = request.cookie(xsrf).header("X-XSRF-TOKEN", xsrf.getValue());
+        }
+        if (token != null) {
+            request = request.cookie(token);
+        }
+        return request.exchange();
     }
 
     private MvcTestResult send(Cookie token, String idempotencyKey, String json) {

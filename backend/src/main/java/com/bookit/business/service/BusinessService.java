@@ -6,7 +6,9 @@ import com.bookit.business.dto.BusinessResponse;
 import com.bookit.business.dto.BusinessSummaryResponse;
 import com.bookit.shared.web.PageResponse;
 import java.time.ZoneId;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public interface BusinessService {
@@ -29,9 +31,21 @@ public interface BusinessService {
 
     BookingSettings getBookingSettings(UUID businessId);
 
+    Map<UUID, AppointmentBusiness> getAppointmentBusinesses(Collection<UUID> businessIds);
+
     record CreateResult(BusinessResponse business, String accessToken) {
     }
 
     record BookingSettings(UUID businessId, ZoneId zone, int slotIntervalMinutes) {
+    }
+
+    record AppointmentBusiness(
+            UUID id,
+            String name,
+            String slug,
+            String street,
+            String city,
+            ZoneId zone,
+            int freeCancellationHours) {
     }
 }

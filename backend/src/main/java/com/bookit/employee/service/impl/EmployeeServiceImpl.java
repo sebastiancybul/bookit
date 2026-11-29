@@ -13,11 +13,13 @@ import com.bookit.shared.error.BusinessRuleException;
 import com.bookit.shared.error.InvalidFieldException;
 import com.bookit.shared.error.ResourceNotFoundException;
 import com.bookit.user.service.UserService;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -182,6 +184,12 @@ public class EmployeeServiceImpl implements EmployeeService {
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean lockIfActive(UUID employeeId) {
         return employeeRepository.findActiveForShare(employeeId).isPresent();
+    }
+
+    @Override
+    public Map<UUID, String> getDisplayNames(Collection<UUID> employeeIds) {
+        return employeeRepository.findAllById(employeeIds).stream()
+                .collect(Collectors.toMap(Employee::getId, Employee::getDisplayName));
     }
 
     private Employee findMine(UUID businessId, UUID employeeId) {

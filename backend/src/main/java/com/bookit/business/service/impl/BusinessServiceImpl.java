@@ -21,9 +21,13 @@ import com.bookit.user.repository.RoleRepository;
 import com.bookit.user.repository.UserRepository;
 import java.security.SecureRandom;
 import java.time.ZoneId;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -143,6 +147,20 @@ public class BusinessServiceImpl implements BusinessService {
                 .orElseThrow(() -> new ResourceNotFoundException("Business", businessId));
         return new BookingSettings(
                 business.getId(), ZoneId.of(business.getTimezone()), business.getSlotIntervalMinutes());
+    }
+
+    @Override
+    public Map<UUID, AppointmentBusiness> getAppointmentBusinesses(Collection<UUID> businessIds) {
+        return businessRepository.findAllById(businessIds).stream()
+                .map(business -> new AppointmentBusiness(
+                        business.getId(),
+                        business.getName(),
+                        business.getSlug(),
+                        business.getStreet(),
+                        business.getCity(),
+                        ZoneId.of(business.getTimezone()),
+                        business.getFreeCancellationHours()))
+                .collect(Collectors.toMap(AppointmentBusiness::id, Function.identity()));
     }
 
     private Business findPublic(String slug) {
