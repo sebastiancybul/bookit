@@ -409,7 +409,7 @@ function describeDeleteError(error: Error): string {
     error instanceof ApiError &&
     error.problem.code === 'EMPLOYEE_HAS_UPCOMING_APPOINTMENTS'
   ) {
-    return "This employee has upcoming or ongoing appointments, so they can't be deleted yet."
+    return "This employee has upcoming or ongoing appointments, so they can't be deleted yet. Cancel them or mark them as done in Appointments first."
   }
   return "We couldn't delete this employee. Please try again."
 }
