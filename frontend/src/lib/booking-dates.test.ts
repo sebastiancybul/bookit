@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   addDays,
   formatDay,
+  formatDateTime,
   formatSlotTime,
+  formatVisitTime,
   formatWeekRange,
   isBookableDay,
   startOfWeek,
@@ -90,6 +92,48 @@ describe('formatSlotTime', () => {
     )
     expect(formatSlotTime('2027-03-29T07:30:00Z', 'Europe/Warsaw')).toBe(
       'Mon 29 Mar, 09:30',
+    )
+  })
+})
+
+describe('formatVisitTime', () => {
+  it('shows the day with the year and the time range in the business time zone', () => {
+    expect(
+      formatVisitTime(
+        '2026-12-05T13:00:00Z',
+        '2026-12-05T13:45:00Z',
+        'Europe/Warsaw',
+      ),
+    ).toBe('Sat 5 Dec 2026, 14:00–14:45')
+  })
+
+  it('uses the business date when the visit is past midnight in UTC terms', () => {
+    expect(
+      formatVisitTime(
+        '2026-12-31T23:15:00Z',
+        '2027-01-01T00:00:00Z',
+        'Europe/Warsaw',
+      ),
+    ).toBe('Fri 1 Jan 2027, 00:15–01:00')
+  })
+})
+
+describe('formatVisitTime across midnight', () => {
+  it('shows both dates when the visit ends on the next day', () => {
+    expect(
+      formatVisitTime(
+        '2026-12-31T22:30:00Z',
+        '2026-12-31T23:30:00Z',
+        'Europe/Warsaw',
+      ),
+    ).toBe('Thu 31 Dec 2026, 23:30 – Fri 1 Jan 2027, 00:30')
+  })
+})
+
+describe('formatDateTime', () => {
+  it('shows the day with the year and the time in the business time zone', () => {
+    expect(formatDateTime('2026-12-04T13:00:00Z', 'Europe/Warsaw')).toBe(
+      'Fri 4 Dec 2026, 14:00',
     )
   })
 })
