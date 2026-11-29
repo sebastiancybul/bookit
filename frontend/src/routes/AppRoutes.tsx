@@ -10,6 +10,7 @@ import { HomePage } from '@/pages/HomePage'
 import { LoginPage } from '@/pages/LoginPage'
 import { MyAppointmentsPage } from '@/pages/MyAppointmentsPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
+import { OwnerAppointmentsPage } from '@/pages/owner/OwnerAppointmentsPage'
 import { OwnerBusinessPage } from '@/pages/owner/OwnerBusinessPage'
 import { OwnerDashboardPage } from '@/pages/owner/OwnerDashboardPage'
 import { OwnerEmployeesPage } from '@/pages/owner/OwnerEmployeesPage'
@@ -53,6 +54,7 @@ const router = createBrowserRouter([
             Component: PanelLayout,
             children: [
               { index: true, Component: OwnerDashboardPage },
+              { path: 'appointments', Component: OwnerAppointmentsPage },
               { path: 'business', Component: OwnerBusinessPage },
               { path: 'services', Component: OwnerOfferingsPage },
               { path: 'employees', Component: OwnerEmployeesPage },

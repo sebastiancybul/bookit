@@ -329,7 +329,7 @@ describe('OwnerEmployeesPage', () => {
     await user.click(within(confirm).getByRole('button', { name: 'Delete' }))
 
     expect(await within(confirm).findByRole('alert')).toHaveTextContent(
-      "This employee has upcoming or ongoing appointments, so they can't be deleted yet.",
+      "This employee has upcoming or ongoing appointments, so they can't be deleted yet. Cancel them or mark them as done in Appointments first.",
     )
   })
 
