@@ -168,8 +168,7 @@ class OwnerAppointmentServiceImplTest {
         return new OwnerAppointmentServiceImpl(
                 appointmentRepository,
                 businessService,
-                employeeService,
-                userService,
+                new AppointmentResponseAssembler(employeeService, userService),
                 Clock.fixed(now, ZoneOffset.UTC));
     }
 

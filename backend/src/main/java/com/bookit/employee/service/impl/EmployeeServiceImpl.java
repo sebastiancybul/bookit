@@ -192,6 +192,13 @@ public class EmployeeServiceImpl implements EmployeeService {
                 .collect(Collectors.toMap(Employee::getId, Employee::getDisplayName));
     }
 
+    @Override
+    public Employment getMyEmployment(UUID userId) {
+        return employeeRepository.findByUserIdAndActiveTrue(userId)
+                .map(employee -> new Employment(employee.getId(), employee.getBusinessId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Employee of user", userId));
+    }
+
     private Employee findMine(UUID businessId, UUID employeeId) {
         return employeeRepository.findByIdAndBusinessIdAndActiveTrue(employeeId, businessId)
                 .orElseThrow(() -> new ResourceNotFoundException("Employee", employeeId));
