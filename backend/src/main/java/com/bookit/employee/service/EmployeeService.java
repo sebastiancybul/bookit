@@ -35,6 +35,11 @@ public interface EmployeeService {
 
     Map<UUID, String> getDisplayNames(Collection<UUID> employeeIds);
 
+    Employment getMyEmployment(UUID userId);
+
+    record Employment(UUID employeeId, UUID businessId) {
+    }
+
     record AccountChange(EmployeeResponse employee, boolean ownRolesChanged) {
     }
 }

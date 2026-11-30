@@ -80,4 +80,6 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
             @Param("employeeId") UUID employeeId,
             @Param("from") Instant from,
             @Param("to") Instant to);
+
+    Optional<Appointment> findByIdAndEmployeeId(UUID id, UUID employeeId);
 }

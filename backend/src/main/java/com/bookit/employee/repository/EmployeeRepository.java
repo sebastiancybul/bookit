@@ -21,6 +21,8 @@ public interface EmployeeRepository extends JpaRepository<Employee, UUID> {
 
     boolean existsByUserIdAndIdNot(UUID userId, UUID id);
 
+    Optional<Employee> findByUserIdAndActiveTrue(UUID userId);
+
     boolean existsByIdAndBusinessIdAndActiveTrue(UUID id, UUID businessId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
