@@ -4,15 +4,18 @@ import { ArrowLeftIcon } from 'lucide-react'
 import { Logo } from '@/components/elements/Logo'
 import { useLogout } from '@/hooks/useLogout'
 
-const menu = [
-  { to: '/owner', label: 'Overview', end: true },
-  { to: '/owner/appointments', label: 'Appointments', end: false },
-  { to: '/owner/business', label: 'Business', end: false },
-  { to: '/owner/services', label: 'Services', end: false },
-  { to: '/owner/employees', label: 'Employees', end: false },
-]
+export type PanelMenuItem = {
+  to: string
+  label: string
+  end: boolean
+}
 
-export function PanelLayout() {
+type PanelLayoutProps = {
+  label: string
+  menu: PanelMenuItem[]
+}
+
+export function PanelLayout({ label, menu }: PanelLayoutProps) {
   const logoutMutation = useLogout()
 
   return (
@@ -22,7 +25,7 @@ export function PanelLayout() {
           <Logo />
         </div>
 
-        <nav aria-label="Owner panel" className="flex flex-col gap-1">
+        <nav aria-label={label} className="flex flex-col gap-1">
           {menu.map((item) => (
             <NavLink
               key={item.to}

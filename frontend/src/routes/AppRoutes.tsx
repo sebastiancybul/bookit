@@ -1,10 +1,14 @@
 import { createBrowserRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { PanelLayout } from '@/components/layouts/PanelLayout'
+import {
+  PanelLayout,
+  type PanelMenuItem,
+} from '@/components/layouts/PanelLayout'
 import { PublicLayout } from '@/components/layouts/PublicLayout'
 import { BookingPage } from '@/pages/BookingPage'
 import { BusinessPage } from '@/pages/BusinessPage'
 import { CreateBusinessPage } from '@/pages/CreateBusinessPage'
+import { EmployeeDayPage } from '@/pages/employee/EmployeeDayPage'
 import { ErrorPage } from '@/pages/ErrorPage'
 import { HomePage } from '@/pages/HomePage'
 import { LoginPage } from '@/pages/LoginPage'
@@ -18,6 +22,18 @@ import { OwnerOfferingsPage } from '@/pages/owner/OwnerOfferingsPage'
 import { RegisterPage } from '@/pages/RegisterPage'
 import { ProtectedRoute } from '@/routes/ProtectedRoute'
 import { PublicRoute } from '@/routes/PublicRoute'
+
+const ownerMenu: PanelMenuItem[] = [
+  { to: '/owner', label: 'Overview', end: true },
+  { to: '/owner/appointments', label: 'Appointments', end: false },
+  { to: '/owner/business', label: 'Business', end: false },
+  { to: '/owner/services', label: 'Services', end: false },
+  { to: '/owner/employees', label: 'Employees', end: false },
+]
+
+const employeeMenu: PanelMenuItem[] = [
+  { to: '/employee', label: 'My day', end: true },
+]
 
 const router = createBrowserRouter([
   {
@@ -51,7 +67,7 @@ const router = createBrowserRouter([
         children: [
           {
             path: 'owner',
-            Component: PanelLayout,
+            element: <PanelLayout label="Owner panel" menu={ownerMenu} />,
             children: [
               { index: true, Component: OwnerDashboardPage },
               { path: 'appointments', Component: OwnerAppointmentsPage },
@@ -59,6 +75,16 @@ const router = createBrowserRouter([
               { path: 'services', Component: OwnerOfferingsPage },
               { path: 'employees', Component: OwnerEmployeesPage },
             ],
+          },
+        ],
+      },
+      {
+        element: <ProtectedRoute requiredRole="ROLE_EMPLOYEE" />,
+        children: [
+          {
+            path: 'employee',
+            element: <PanelLayout label="Employee panel" menu={employeeMenu} />,
+            children: [{ index: true, Component: EmployeeDayPage }],
           },
         ],
       },

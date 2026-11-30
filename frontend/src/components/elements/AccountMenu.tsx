@@ -20,6 +20,7 @@ export function AccountMenu({ user }: AccountMenuProps) {
   const logoutMutation = useLogout()
   const initials = `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`
   const isOwner = user.roles.includes('ROLE_OWNER')
+  const isEmployee = user.roles.includes('ROLE_EMPLOYEE')
 
   return (
     <DropdownMenu>
@@ -48,6 +49,15 @@ export function AccountMenu({ user }: AccountMenuProps) {
         >
           My appointments
         </DropdownMenuLinkItem>
+
+        {isEmployee && (
+          <DropdownMenuLinkItem
+            render={<Link to="/employee" />}
+            className="px-2.5 py-2"
+          >
+            Employee panel
+          </DropdownMenuLinkItem>
+        )}
 
         {isOwner ? (
           <DropdownMenuLinkItem

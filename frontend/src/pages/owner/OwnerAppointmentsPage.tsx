@@ -1,23 +1,22 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { cn } from 'cn'
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import { DayCalendar } from '@/components/elements/DayCalendar'
+import { DayNavigator } from '@/components/elements/DayNavigator'
 import { OwnerAppointmentDialog } from '@/components/elements/OwnerAppointmentDialog'
 import { SpecialistFilter } from '@/components/elements/SpecialistFilter'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
 import { useMyBusiness } from '@/hooks/useMyBusiness'
 import { useMyEmployees } from '@/hooks/useMyEmployees'
 import { useNow } from '@/hooks/useNow'
 import { useOwnerDay } from '@/hooks/useOwnerDay'
 import { useToday } from '@/hooks/useToday'
-import { addDays } from '@/lib/booking-dates'
 import {
   calendarColumns,
+  chooseDay,
   daySummary,
   formatClock,
   formatLongDay,
-  isIsoDate,
   parseSpecialists,
   visibleColumns,
 } from '@/lib/owner-calendar'
@@ -33,7 +32,6 @@ const doneMessages: Record<OwnerAppointmentAction, string> = {
 }
 
 const FALLBACK_ZONE = 'UTC'
-const MAX_DAYS_AWAY = 5 * 365
 
 export function OwnerAppointmentsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -41,13 +39,7 @@ export function OwnerAppointmentsPage() {
   const employees = useMyEmployees()
   const timeZone = business.data?.timezone
   const today = useToday(timeZone ?? FALLBACK_ZONE)
-  const requested = searchParams.get('date')
-  const firstDay = addDays(today, -MAX_DAYS_AWAY)
-  const lastDay = addDays(today, MAX_DAYS_AWAY)
-  const date =
-    isIsoDate(requested) && requested >= firstDay && requested <= lastDay
-      ? requested
-      : today
+  const { date, firstDay, lastDay } = chooseDay(searchParams.get('date'), today)
   const day = useOwnerDay(timeZone ? date : undefined)
   const now = useNow()
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -142,53 +134,13 @@ export function OwnerAppointmentsPage() {
         </div>
 
         {timeZone && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Previous day"
-              onClick={() => showDay(addDays(date, -1))}
-            >
-              <ChevronLeftIcon aria-hidden="true" />
-            </Button>
-            <Button
-              variant="outline"
-              disabled={date === today}
-              onClick={() => showDay(today)}
-            >
-              Today
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Next day"
-              onClick={() => showDay(addDays(date, 1))}
-            >
-              <ChevronRightIcon aria-hidden="true" />
-            </Button>
-            <label className="sr-only" htmlFor="calendar-date">
-              Go to date
-            </label>
-            <input
-              id="calendar-date"
-              type="date"
-              value={date}
-              min={firstDay}
-              max={lastDay}
-              required
-              onChange={(event) => {
-                const picked = event.target.value
-                if (
-                  isIsoDate(picked) &&
-                  picked >= firstDay &&
-                  picked <= lastDay
-                ) {
-                  showDay(picked)
-                }
-              }}
-              className="h-10 rounded-full border border-input bg-background px-4 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-            />
-          </div>
+          <DayNavigator
+            date={date}
+            today={today}
+            firstDay={firstDay}
+            lastDay={lastDay}
+            onChange={showDay}
+          />
         )}
       </div>
 
