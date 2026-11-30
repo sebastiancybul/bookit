@@ -1,4 +1,4 @@
-import { todayInZone } from '@/lib/booking-dates'
+import { addDays, todayInZone } from '@/lib/booking-dates'
 import type { Employee } from '@/services/employees'
 import type { OwnerAppointment } from '@/services/ownerAppointments'
 
@@ -7,6 +7,7 @@ export const DEFAULT_START_HOUR = 9
 export const DEFAULT_END_HOUR = 18
 
 const MINUTES_PER_DAY = 24 * 60
+const MAX_DAYS_AWAY = 5 * 365
 
 export const statusLabels: Record<OwnerAppointment['status'], string> = {
   CONFIRMED: 'Confirmed',
@@ -23,6 +24,12 @@ export type CalendarColumn = {
 export type GridRange = {
   startHour: number
   endHour: number
+}
+
+export type DayChoice = {
+  date: string
+  firstDay: string
+  lastDay: string
 }
 
 export type AppointmentActions = {
@@ -162,6 +169,16 @@ export function isIsoDate(value: string | null): value is string {
     !Number.isNaN(parsed.getTime()) &&
     parsed.toISOString().slice(0, 10) === value
   )
+}
+
+export function chooseDay(requested: string | null, today: string): DayChoice {
+  const firstDay = addDays(today, -MAX_DAYS_AWAY)
+  const lastDay = addDays(today, MAX_DAYS_AWAY)
+  const date =
+    isIsoDate(requested) && requested >= firstDay && requested <= lastDay
+      ? requested
+      : today
+  return { date, firstDay, lastDay }
 }
 
 export function daySummary(appointments: OwnerAppointment[]): string {

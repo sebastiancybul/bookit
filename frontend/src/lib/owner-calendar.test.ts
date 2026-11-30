@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   appointmentActions,
   calendarColumns,
+  chooseDay,
   daySummary,
   formatLongDay,
   gridRange,
@@ -150,6 +151,22 @@ describe('nowMinutes', () => {
     const now = Date.parse('2026-12-02T10:42:00Z')
     expect(nowMinutes(now, '2026-12-02', WARSAW)).toBe(11 * 60 + 42)
     expect(nowMinutes(now, '2026-12-03', WARSAW)).toBeNull()
+  })
+})
+
+describe('chooseDay', () => {
+  it('keeps a valid day from the URL within five years', () => {
+    expect(chooseDay('2026-12-05', '2026-12-02')).toEqual({
+      date: '2026-12-05',
+      firstDay: '2021-12-03',
+      lastDay: '2031-12-01',
+    })
+  })
+
+  it('falls back to today for a missing, broken or too distant day', () => {
+    expect(chooseDay(null, '2026-12-02').date).toBe('2026-12-02')
+    expect(chooseDay('2026-02-30', '2026-12-02').date).toBe('2026-12-02')
+    expect(chooseDay('2040-01-01', '2026-12-02').date).toBe('2026-12-02')
   })
 })
 
