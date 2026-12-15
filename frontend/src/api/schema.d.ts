@@ -1506,7 +1506,7 @@ export interface operations {
                     "application/json": components["schemas"]["AppointmentResponse"];
                 };
             };
-            /** @description code SLOT_TAKEN: the time is no longer free for this employee; code CLIENT_OVERLAP: the client already has another appointment at this time */
+            /** @description code SLOT_TAKEN: the time is no longer free for this employee; code CLIENT_OVERLAP: the client already has another appointment at this time; code CONCURRENT_UPDATE: the booking collided with another one, try again */
             409: {
                 headers: {
                     [name: string]: unknown;

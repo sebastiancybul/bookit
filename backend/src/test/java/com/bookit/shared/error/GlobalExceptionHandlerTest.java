@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -48,6 +49,16 @@ class GlobalExceptionHandlerTest {
     @Test
     void optimisticLockingFailureReturns409WithConcurrentUpdateCode() {
         assertThat(mvc.get().uri("/api/v1/test/optimistic-locking"))
+                .hasStatus(HttpStatus.CONFLICT)
+                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .bodyJson()
+                .extractingPath("$.code")
+                .isEqualTo("CONCURRENT_UPDATE");
+    }
+
+    @Test
+    void deadlockReturns409WithConcurrentUpdateCode() {
+        assertThat(mvc.get().uri("/api/v1/test/deadlock"))
                 .hasStatus(HttpStatus.CONFLICT)
                 .hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .bodyJson()
@@ -105,6 +116,11 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/test/optimistic-locking")
         void optimisticLocking() {
             throw new OptimisticLockingFailureException("Row was updated by another transaction");
+        }
+
+        @GetMapping("/test/deadlock")
+        void deadlock() {
+            throw new CannotAcquireLockException("ERROR: deadlock detected");
         }
 
         @PostMapping("/test/validation")

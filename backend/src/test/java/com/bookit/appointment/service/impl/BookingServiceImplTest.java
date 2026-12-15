@@ -235,6 +235,17 @@ class BookingServiceImplTest {
     }
 
     @Test
+    void secondDeadlockIsRethrownWithoutAnotherRetry() {
+        CannotAcquireLockException secondDeadlock = deadlock();
+        given(appointmentRepository.findByClientIdAndIdempotencyKey(CLIENT_ID, KEY)).willReturn(Optional.empty());
+        given(availabilityService.requireAvailableSlot(OFFERING_ID, EMPLOYEE_ID, START)).willReturn(OFFERING);
+        given(appointmentWriter.insert(any())).willThrow(deadlock()).willThrow(secondDeadlock);
+
+        assertThatThrownBy(() -> service.book(CLIENT_ID, KEY, REQUEST)).isSameAs(secondDeadlock);
+        then(appointmentWriter).should(times(2)).insert(any());
+    }
+
+    @Test
     void bookRunsWithoutTransactionSoTheRetryLookupGetsAFreshOne() throws NoSuchMethodException {
         Method book = BookingServiceImpl.class.getMethod(
                 "book", UUID.class, UUID.class, CreateAppointmentRequest.class);

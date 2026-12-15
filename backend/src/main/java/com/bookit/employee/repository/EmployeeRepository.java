@@ -29,7 +29,7 @@ public interface EmployeeRepository extends JpaRepository<Employee, UUID> {
     @Query("select e from Employee e where e.id = :id and e.businessId = :businessId and e.active = true")
     Optional<Employee> findActiveForUpdate(@Param("id") UUID id, @Param("businessId") UUID businessId);
 
-    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from Employee e where e.id = :id and e.active = true")
-    Optional<Employee> findActiveForShare(@Param("id") UUID id);
+    Optional<Employee> findActiveForUpdate(@Param("id") UUID id);
 }
