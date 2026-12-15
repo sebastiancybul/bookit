@@ -183,7 +183,7 @@ public class EmployeeServiceImpl implements EmployeeService {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean lockIfActive(UUID employeeId) {
-        return employeeRepository.findActiveForShare(employeeId).isPresent();
+        return employeeRepository.findActiveForUpdate(employeeId).isPresent();
     }
 
     @Override

@@ -42,7 +42,8 @@ public class ClientAppointmentController {
     @ApiResponse(
             responseCode = "409",
             description = "code SLOT_TAKEN: the time is no longer free for this employee; "
-                    + "code CLIENT_OVERLAP: the client already has another appointment at this time",
+                    + "code CLIENT_OVERLAP: the client already has another appointment at this time; "
+                    + "code CONCURRENT_UPDATE: the booking collided with another one, try again",
             content = @Content(
                     mediaType = "application/problem+json",
                     schema = @Schema(implementation = ProblemDetail.class)))
