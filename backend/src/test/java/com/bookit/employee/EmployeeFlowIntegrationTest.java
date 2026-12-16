@@ -2,16 +2,24 @@ package com.bookit.employee;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 
 import com.bookit.TestcontainersConfiguration;
 import com.bookit.auth.config.SecurityConfig;
+import com.bookit.employee.repository.EmployeeRepository;
+import com.bookit.offering.service.OfferingService;
+import com.bookit.user.service.UserService;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +33,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
@@ -44,6 +53,15 @@ class EmployeeFlowIntegrationTest {
 
     @Autowired
     EntityManagerFactory entityManagerFactory;
+
+    @MockitoSpyBean
+    EmployeeRepository employeeRepository;
+
+    @MockitoSpyBean
+    UserService userService;
+
+    @MockitoSpyBean
+    OfferingService offeringService;
 
     Cookie xsrf;
 
@@ -122,6 +140,32 @@ class EmployeeFlowIntegrationTest {
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM employee_offerings WHERE employee_id = ?::uuid", Integer.class, annaId))
                 .isZero();
+    }
+
+    @Test
+    void offeringsAssignedAtTheSameTimeAreNotMerged() throws Exception {
+        Cookie owner = becomeOwner();
+        String employeeId = createEmployee(owner, "Anna K.");
+        String haircut = createOffering(owner, "Haircut");
+        String shave = createOffering(owner, "Shave");
+        doAnswer(invocation -> {
+            MvcTestResult faster = CompletableFuture.supplyAsync(() -> assign(owner, employeeId, shave)).join();
+            assertThat(faster).hasStatus(HttpStatus.OK);
+            return invocation.callRealMethod();
+        }).when(offeringService).allActiveInBusiness(eq(Set.of(UUID.fromString(haircut))), any());
+
+        MvcTestResult slower = assign(owner, employeeId, haircut);
+
+        assertThat(mvc.get().uri(EMPLOYEES_URL).cookie(owner))
+                .bodyJson()
+                .extractingPath("$[0].offeringIds")
+                .asArray()
+                .containsExactly(shave);
+        assertThat(slower)
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson()
+                .extractingPath("$.code")
+                .isEqualTo("CONCURRENT_UPDATE");
     }
 
     @Test
@@ -349,6 +393,31 @@ class EmployeeFlowIntegrationTest {
     }
 
     @Test
+    void accountLinkedToTwoEmployeesAtTheSameTimeBelongsToOne() throws Exception {
+        Cookie owner = becomeOwner();
+        String annaId = createEmployee(owner, "Anna K.");
+        String beataId = createEmployee(owner, "Beata L.");
+        String email = register();
+        UUID userId = jdbcTemplate.queryForObject("SELECT id FROM users WHERE email = ?", UUID.class, email);
+        doAnswer(invocation -> {
+            MvcTestResult faster = CompletableFuture.supplyAsync(() -> link(owner, beataId, email)).join();
+            assertThat(faster).hasStatus(HttpStatus.OK);
+            return false;
+        }).when(employeeRepository).existsByUserIdAndIdNot(userId, UUID.fromString(annaId));
+
+        MvcTestResult slower = link(owner, annaId, email);
+
+        assertThat(slower)
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson()
+                .extractingPath("$.code")
+                .isEqualTo("EMPLOYEE_ACCOUNT_TAKEN");
+        assertThat(jdbcTemplate.queryForList("SELECT id FROM employees WHERE user_id = ?", UUID.class, userId))
+                .containsExactly(UUID.fromString(beataId));
+        assertThat(rolesOf(email)).contains("ROLE_EMPLOYEE");
+    }
+
+    @Test
     void linkingAnotherAccountReplacesPreviousAndRemovesItsRole() throws Exception {
         Cookie owner = becomeOwner();
         String employeeId = createEmployee(owner, "Anna K.");
@@ -406,6 +475,49 @@ class EmployeeFlowIntegrationTest {
                 .getCookie(SecurityConfig.ACCESS_TOKEN_COOKIE);
 
         assertThat(rolesInToken(unlinkedCookie)).contains("ROLE_OWNER").doesNotContain("ROLE_EMPLOYEE");
+    }
+
+    @Test
+    void ownerReplacingOwnAccountWithAnotherGetsCookieWithoutEmployeeRole() throws Exception {
+        Cookie owner = becomeOwner();
+        String ownerEmail = JsonPath.read(
+                mvc.get().uri("/api/v1/auth/me").cookie(owner).exchange().getResponse().getContentAsString(), "$.email");
+        String employeeId = createEmployee(owner, "Me");
+        Cookie linkedCookie = link(owner, employeeId, ownerEmail).getResponse()
+                .getCookie(SecurityConfig.ACCESS_TOKEN_COOKIE);
+        String anotherEmail = register();
+
+        MvcTestResult replaced = link(linkedCookie, employeeId, anotherEmail);
+
+        assertThat(replaced).hasStatus(HttpStatus.OK);
+        assertThat(rolesInToken(replaced.getResponse().getCookie(SecurityConfig.ACCESS_TOKEN_COOKIE)))
+                .contains("ROLE_OWNER")
+                .doesNotContain("ROLE_EMPLOYEE");
+        assertThat(rolesOf(ownerEmail)).doesNotContain("ROLE_EMPLOYEE");
+        assertThat(rolesOf(anotherEmail)).contains("ROLE_EMPLOYEE");
+    }
+
+    @Test
+    void linkingAccountDoesNotRestoreEmployeeDeletedAtTheSameTime() throws Exception {
+        Cookie owner = becomeOwner();
+        String employeeId = createEmployee(owner, "Anna K.");
+        String email = register();
+        doAnswer(invocation -> {
+            MvcTestResult deleted = CompletableFuture.supplyAsync(
+                    () -> send(HttpMethod.DELETE, EMPLOYEES_URL + "/" + employeeId, owner, null)).join();
+            assertThat(deleted).hasStatus(HttpStatus.NO_CONTENT);
+            return invocation.callRealMethod();
+        }).when(userService).findIdByEmail(email);
+
+        MvcTestResult linked = link(owner, employeeId, email);
+
+        assertThat(employeeIds(owner)).isEmpty();
+        assertThat(rolesOf(email)).doesNotContain("ROLE_EMPLOYEE");
+        assertThat(linked)
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson()
+                .extractingPath("$.code")
+                .isEqualTo("CONCURRENT_UPDATE");
     }
 
     @Test

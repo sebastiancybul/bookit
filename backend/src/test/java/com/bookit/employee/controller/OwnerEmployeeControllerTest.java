@@ -212,7 +212,7 @@ class OwnerEmployeeControllerTest {
     }
 
     @Test
-    void assignEmptyListClearsAssignments() {
+    void assignEmptyListPassesEmptySetToService() {
         given(employeeService.assignOfferings(USER_ID, EMPLOYEE_ID, Set.of())).willReturn(EMPLOYEE);
 
         assertThat(send(HttpMethod.PUT, OFFERINGS_URL, "{\"offeringIds\": []}"))
