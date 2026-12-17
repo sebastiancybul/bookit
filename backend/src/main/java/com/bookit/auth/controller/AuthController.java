@@ -46,6 +46,7 @@ public class AuthController {
                 .body(result.user());
     }
 
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     @PostMapping(path = "/logout", version = "1")
     public ResponseEntity<Void> logout() {
         return ResponseEntity.noContent()
