@@ -60,10 +60,11 @@ export function EmployeeAccountForm({
         })
         return
       }
-      if (error.problem.errors?.some(({ field }) => field === 'email')) {
-        setError('email', {
-          message: 'No Bookit account uses this email',
-        })
+      const emailError = error.problem.errors?.find(
+        ({ field }) => field === 'email',
+      )
+      if (emailError) {
+        setError('email', { message: emailError.message })
         return
       }
     }
@@ -134,14 +135,18 @@ export function EmployeeAccountForm({
           required
           maxLength={255}
           aria-invalid={!!errors.email}
-          aria-describedby="employee-account-hint"
+          aria-describedby={
+            errors.email
+              ? 'employee-account-hint employee-account-error'
+              : 'employee-account-hint'
+          }
           {...register('email')}
         />
         <FieldDescription id="employee-account-hint">
           The person must already have a Bookit account. They will see the
           employee panel after they log in again.
         </FieldDescription>
-        <FieldError errors={[errors.email]} />
+        <FieldError id="employee-account-error" errors={[errors.email]} />
       </Field>
 
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
