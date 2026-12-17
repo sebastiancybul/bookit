@@ -202,6 +202,71 @@ describe('OwnerEmployeesPage', () => {
     )
   })
 
+  it('assigns services only after the offerings have loaded', async () => {
+    const user = userEvent.setup()
+    let resolveOfferings: (offerings: Offering[]) => void = () => {}
+    vi.mocked(listMyEmployees).mockResolvedValue([anna])
+    vi.mocked(listMyOfferings).mockReturnValue(
+      new Promise((resolve) => {
+        resolveOfferings = resolve
+      }),
+    )
+    vi.mocked(assignEmployeeOfferings).mockResolvedValue(anna)
+    renderPage()
+
+    const row = (await screen.findByText('Anna K.')).closest('tr')!
+    expect(within(row).getByText('Loading…')).toBeInTheDocument()
+    expect(within(row).queryByText('No services')).not.toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Services of Anna K.' }),
+    )
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Loading…')).toBeInTheDocument()
+    expect(
+      within(dialog).queryByRole('button', { name: 'Save services' }),
+    ).not.toBeInTheDocument()
+
+    resolveOfferings([haircut, beard])
+    expect(await within(dialog).findByLabelText(/Haircut/)).toBeChecked()
+    await user.click(within(dialog).getByLabelText(/Beard trim/))
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Save services' }),
+    )
+
+    await waitFor(() =>
+      expect(assignEmployeeOfferings).toHaveBeenCalledWith(
+        {
+          id: anna.id,
+          offeringIds: [haircut.id, beard.id],
+        },
+        expect.anything(),
+      ),
+    )
+  })
+
+  it('shows an error instead of the checkboxes when the offerings cannot be loaded', async () => {
+    const user = userEvent.setup()
+    vi.mocked(listMyEmployees).mockResolvedValue([anna])
+    vi.mocked(listMyOfferings).mockRejectedValue(new ApiError({ status: 500 }))
+    renderPage()
+
+    expect(
+      await screen.findByText("Couldn't load services"),
+    ).toBeInTheDocument()
+    await user.click(
+      screen.getByRole('button', { name: 'Services of Anna K.' }),
+    )
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      "We couldn't load your services. Please refresh the page.",
+    )
+    expect(
+      within(dialog).queryByRole('button', { name: 'Save services' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('links an account and shows server errors on the email field', async () => {
     const user = userEvent.setup()
     vi.mocked(listMyEmployees).mockResolvedValue([anna])
@@ -213,6 +278,17 @@ describe('OwnerEmployeesPage', () => {
             {
               field: 'email',
               message: 'No Bookit account with this email',
+            },
+          ],
+        }),
+      )
+      .mockRejectedValueOnce(
+        new ApiError({
+          status: 400,
+          errors: [
+            {
+              field: 'email',
+              message: 'must be a well-formed email address',
             },
           ],
         }),
@@ -241,7 +317,15 @@ describe('OwnerEmployeesPage', () => {
     await user.type(email, '  anna@test.pl ')
     await user.click(submit)
     expect(
-      await within(dialog).findByText('No Bookit account uses this email'),
+      await within(dialog).findByText('No Bookit account with this email'),
+    ).toBeInTheDocument()
+    expect(email).toHaveAccessibleDescription(
+      /No Bookit account with this email/,
+    )
+
+    await user.click(submit)
+    expect(
+      await within(dialog).findByText('must be a well-formed email address'),
     ).toBeInTheDocument()
 
     await user.click(submit)
@@ -268,9 +352,9 @@ describe('OwnerEmployeesPage', () => {
 
   it('unlinks a linked account', async () => {
     const user = userEvent.setup()
-    vi.mocked(listMyEmployees).mockResolvedValue([
-      { ...anna, accountEmail: 'anna@test.pl' },
-    ])
+    vi.mocked(listMyEmployees)
+      .mockResolvedValueOnce([{ ...anna, accountEmail: 'anna@test.pl' }])
+      .mockResolvedValue([anna])
     vi.mocked(unlinkEmployeeAccount).mockResolvedValue(undefined)
     renderPage()
 
@@ -287,6 +371,11 @@ describe('OwnerEmployeesPage', () => {
         expect.anything(),
       ),
     )
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+    const row = screen.getByText('Anna K.').closest('tr')!
+    expect(within(row).getByText('Not linked')).toBeInTheDocument()
   })
 
   it('deletes an employee after confirmation', async () => {

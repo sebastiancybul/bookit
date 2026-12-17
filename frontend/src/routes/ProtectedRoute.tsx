@@ -15,7 +15,7 @@ export function ProtectedRoute({ requiredRole }: ProtectedRouteProps) {
     return null
   }
 
-  if (isError) {
+  if (isError && user === undefined) {
     throw error
   }
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { PlusIcon } from 'lucide-react'
 import { ApiError } from '@/api/client'
 import { EmployeeAccountForm } from '@/components/elements/EmployeeAccountForm'
@@ -74,7 +74,7 @@ const dialogDescriptions: Record<DialogState['kind'], string> = {
 
 export function OwnerEmployeesPage() {
   const { data: employees, isPending, isError } = useMyEmployees()
-  const { data: offerings = [] } = useMyOfferings()
+  const { data: offerings, isError: offeringsFailed } = useMyOfferings()
   const createMutation = useCreateEmployee()
   const updateMutation = useUpdateEmployee()
   const assignMutation = useAssignEmployeeOfferings()
@@ -82,11 +82,13 @@ export function OwnerEmployeesPage() {
   const unlinkMutation = useUnlinkEmployeeAccount()
   const deleteMutation = useDeleteEmployee()
   const [dialog, setDialog] = useState<DialogState | null>(null)
-  const [wideDialog, setWideDialog] = useState(false)
+  const [dialogContent, setDialogContent] = useState<DialogState | null>(null)
+  const [dialogKey, setDialogKey] = useState(0)
   const [deleting, setDeleting] = useState<Employee | null>(null)
 
   const openDialog = (next: DialogState) => {
-    setWideDialog(next.kind === 'schedule')
+    setDialogKey((current) => current + 1)
+    setDialogContent(next)
     setDialog(next)
   }
 
@@ -100,14 +102,19 @@ export function OwnerEmployeesPage() {
     )
 
   const offeringNames = (employee: Employee) =>
-    offerings
+    (offerings ?? [])
       .filter((offering) => employee.offeringIds.includes(offering.id))
       .map((offering) => offering.name)
 
+  const missingOfferingsText = offeringsFailed
+    ? "Couldn't load services"
+    : 'Loading…'
+  const noNamesText = offerings ? 'No services' : missingOfferingsText
+
   const saveEmployee = async (request: EmployeeRequest) => {
-    if (dialog?.kind === 'edit') {
+    if (dialogContent?.kind === 'edit') {
       await updateMutation.mutateAsync({
-        id: dialog.employee.id,
+        id: dialogContent.employee.id,
         body: request,
       })
     } else {
@@ -232,7 +239,7 @@ export function OwnerEmployeesPage() {
                         names.join(', ')
                       ) : (
                         <span className="text-muted-foreground">
-                          No services
+                          {noNamesText}
                         </span>
                       )}
                     </td>
@@ -309,64 +316,76 @@ export function OwnerEmployeesPage() {
       >
         <DialogContent
           className={
-            wideDialog
+            dialogContent?.kind === 'schedule'
               ? 'max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl'
               : 'sm:max-w-lg'
           }
         >
-          {dialog && (
-            <>
+          {dialogContent && (
+            <Fragment key={dialogKey}>
               <DialogHeader>
                 <DialogTitle className="text-xl">
-                  {dialog.kind === 'create' || dialog.kind === 'edit'
-                    ? dialogTitles[dialog.kind]
-                    : `${dialogTitles[dialog.kind]}: ${dialog.employee.displayName}`}
+                  {dialogContent.kind === 'create' ||
+                  dialogContent.kind === 'edit'
+                    ? dialogTitles[dialogContent.kind]
+                    : `${dialogTitles[dialogContent.kind]}: ${dialogContent.employee.displayName}`}
                 </DialogTitle>
                 <DialogDescription>
-                  {dialogDescriptions[dialog.kind]}
+                  {dialogDescriptions[dialogContent.kind]}
                 </DialogDescription>
               </DialogHeader>
 
-              {dialog.kind === 'create' && (
+              {dialogContent.kind === 'create' && (
                 <EmployeeForm onSubmit={saveEmployee} onCancel={closeDialog} />
               )}
-              {dialog.kind === 'edit' && (
+              {dialogContent.kind === 'edit' && (
                 <EmployeeForm
-                  key={dialog.employee.id}
-                  employee={dialog.employee}
+                  employee={dialogContent.employee}
                   onSubmit={saveEmployee}
                   onCancel={closeDialog}
                 />
               )}
-              {dialog.kind === 'offerings' && (
+              {dialogContent.kind === 'offerings' &&
+                !offerings &&
+                !offeringsFailed && (
+                  <p className="text-muted-foreground">Loading…</p>
+                )}
+              {dialogContent.kind === 'offerings' &&
+                !offerings &&
+                offeringsFailed && (
+                  <p
+                    role="alert"
+                    className="rounded-lg bg-destructive/10 px-3.5 py-3 text-sm font-medium text-destructive"
+                  >
+                    We couldn't load your services. Please refresh the page.
+                  </p>
+                )}
+              {dialogContent.kind === 'offerings' && offerings && (
                 <EmployeeOfferingsForm
-                  key={dialog.employee.id}
-                  employee={dialog.employee}
+                  employee={dialogContent.employee}
                   offerings={offerings}
                   onSubmit={(offeringIds) =>
-                    saveOfferings(dialog.employee, offeringIds)
+                    saveOfferings(dialogContent.employee, offeringIds)
                   }
                   onCancel={closeDialog}
                 />
               )}
-              {dialog.kind === 'schedule' && (
+              {dialogContent.kind === 'schedule' && (
                 <EmployeeScheduleEditor
-                  key={dialog.employee.id}
-                  employee={dialog.employee}
-                  onSaved={() => closeScheduleOf(dialog.employee)}
+                  employee={dialogContent.employee}
+                  onSaved={() => closeScheduleOf(dialogContent.employee)}
                   onCancel={closeDialog}
                 />
               )}
-              {dialog.kind === 'account' && (
+              {dialogContent.kind === 'account' && (
                 <EmployeeAccountForm
-                  key={dialog.employee.id}
-                  employee={dialog.employee}
-                  onLink={(email) => linkAccount(dialog.employee, email)}
-                  onUnlink={() => unlinkAccount(dialog.employee)}
+                  employee={dialogContent.employee}
+                  onLink={(email) => linkAccount(dialogContent.employee, email)}
+                  onUnlink={() => unlinkAccount(dialogContent.employee)}
                   onCancel={closeDialog}
                 />
               )}
-            </>
+            </Fragment>
           )}
         </DialogContent>
       </Dialog>
