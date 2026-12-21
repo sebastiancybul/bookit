@@ -35,6 +35,7 @@ services:
     logging: *logging
 
   backend:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY to the registry host, or to localhost for a local build}/bookit-backend:${IMAGE_TAG:?set IMAGE_TAG to the commit SHA of the images to run}
     build: ./backend
     restart: unless-stopped
     environment:
@@ -73,6 +74,7 @@ services:
     logging: *logging
 
   frontend:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY to the registry host, or to localhost for a local build}/bookit-frontend:${IMAGE_TAG:?set IMAGE_TAG to the commit SHA of the images to run}
     build: ./frontend
     restart: unless-stopped
     environment:
