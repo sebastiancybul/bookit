@@ -2,6 +2,16 @@
 
 A booking app for service businesses (barbers, beauty salons, physio). Clients find a business, pick a service, a specialist and a free time slot. Owners manage their business, services, team, work schedules and appointments. Employees see their day and mark attendance.
 
+**Live demo:** https://d25g8pqen9nfpr.cloudfront.net (hosted on AWS)
+
+| Role | Email | Password |
+|---|---|---|
+| Client | `klient@demo.pl` | `Demo1234!` |
+| Owner | `wlasciciel@demo.pl` | `Demo1234!` |
+| Employee | `pracownik@demo.pl` | `Demo1234!` |
+
+Demo data resets every night.
+
 ![Owner calendar](docs/screenshots/owner-calendar.png)
 
 <p>
@@ -45,7 +55,7 @@ A booking app for service businesses (barbers, beauty salons, physio). Clients f
 | Database | PostgreSQL 18 |
 | Frontend | React 19, TypeScript, Vite, React Router, TanStack Query, React Hook Form + Zod, Tailwind + shadcn |
 | Tests | JUnit, MockMvc, Testcontainers, Vitest, Testing Library |
-| DevOps | Docker Compose, nginx, GitHub Actions (CI) |
+| DevOps | Docker Compose, nginx, GitHub Actions (CI), AWS (EC2, ECR, CloudFront) |
 
 Frontend API types are generated from the backend's OpenAPI spec (`npm run gen:api`).
 
@@ -62,6 +72,10 @@ The app runs at http://localhost.
 
 For development, start the backend from `backend/` with `./mvnw spring-boot:run` (it starts Postgres from `compose.yaml` itself and runs with the `dev` profile; in IntelliJ set *Active profiles* to `dev`) and the frontend from `frontend/` with `npm install && npm run dev`.
 
+## Deployment
+
+Runs on AWS: CloudFront in front of an EC2 instance with Docker Compose, images from ECR. See [server setup](docs/deploy/server-setup.md) and [deploy](docs/deploy/deploy.md).
+
 ## Tests
 
 ```bash
@@ -71,4 +85,4 @@ cd frontend && npm test
 
 ---
 
-Last update: 2026-12-11
+Last update: 2026-12-21
