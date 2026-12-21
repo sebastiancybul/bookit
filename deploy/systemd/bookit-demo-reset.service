@@ -1,0 +1,16 @@
+[Unit]
+Description=Bookit demo data reset
+Requires=docker.service
+After=docker.service
+StartLimitIntervalSec=15min
+StartLimitBurst=5
+
+[Service]
+Type=oneshot
+User=bookit
+Group=bookit
+WorkingDirectory=/opt/bookit/app
+ExecStart=/opt/bookit/app/deploy/demo/reset-demo.sh
+TimeoutStartSec=5min
+Restart=on-failure
+RestartSec=1min
