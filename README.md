@@ -40,7 +40,7 @@ Demo data resets every night.
 ## Backend
 
 - **Modules** (package-by-feature): `auth`, `user`, `business`, `offering`, `employee`, `schedule`, `appointment`, `shared`. Each has `entity`, `repository`, `dto`, `service`, `controller`. Modules talk through services and reference each other by ID, not JPA relations.
-- **API** versioned under `/api/v1`, documented with OpenAPI (Swagger UI at `/swagger-ui.html`). Errors are returned as `ProblemDetail` (RFC 9457), security errors included.
+- **API** versioned under `/api/v1`, documented with OpenAPI ([Swagger UI](https://d25g8pqen9nfpr.cloudfront.net/swagger-ui/index.html)). Errors are returned as `ProblemDetail` (RFC 9457), security errors included.
 - **Auth**: JWT in an `httpOnly` cookie plus CSRF token, roles `CLIENT`, `OWNER`, `EMPLOYEE`. Every owner endpoint is scoped to the owner's own business.
 - **Availability**: free slots are computed from the employee's work schedule minus confirmed appointments, using the service duration and buffer. Booking requires a minimum lead time (1h) and is limited to 180 days ahead.
 - **Double booking protection** in the database, not only in code: PostgreSQL exclusion constraints (`btree_gist`) reject overlapping confirmed appointments for the same employee (including buffer) and for the same client. Bookings carry an idempotency key, so a retried request does not create a second appointment.
