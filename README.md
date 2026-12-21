@@ -60,7 +60,7 @@ docker compose --profile app up --build
 
 The app runs at http://localhost.
 
-For development, start the backend from `backend/` with `./mvnw spring-boot:run` (it starts Postgres from `compose.yaml` itself) and the frontend from `frontend/` with `npm install && npm run dev`.
+For development, start the backend from `backend/` with `./mvnw spring-boot:run` (it starts Postgres from `compose.yaml` itself and runs with the `dev` profile; in IntelliJ set *Active profiles* to `dev`) and the frontend from `frontend/` with `npm install && npm run dev`.
 
 ## Tests
 
