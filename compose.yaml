@@ -21,6 +21,7 @@ services:
     profiles: [app]
     build: ./backend
     environment:
+      SPRING_PROFILES_ACTIVE: dev
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-bookit}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-bookit}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-bookit}

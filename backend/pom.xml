@@ -123,6 +123,9 @@
                 <configuration>
                     <!-- run from the repository root (same as IntelliJ), where compose.yaml lives -->
                     <workingDirectory>${project.basedir}/..</workingDirectory>
+                    <profiles>
+                        <profile>dev</profile>
+                    </profiles>
                 </configuration>
             </plugin>
             <plugin>
